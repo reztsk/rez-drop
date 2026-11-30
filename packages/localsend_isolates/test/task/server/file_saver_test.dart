@@ -75,6 +75,14 @@ void main() {
     expect(existingContent.readAsStringSync(), 'keep');
     expect(existingFile.readAsStringSync(), 'existing');
   });
+
+  test('REZ DROP : un transfert homonyme en cours (.rezpart) réserve le nom', () async {
+    File(p.join(tempDir.path, 'video.mov.rezpart')).writeAsStringSync('partiel');
+
+    final path = await digest(tempDir.path, 'video.mov');
+
+    expect(path, p.join(tempDir.path, 'video (2).mov'));
+  });
 }
 
 /// The sanitizer lives in the Rust library, which is not loaded in unit tests.

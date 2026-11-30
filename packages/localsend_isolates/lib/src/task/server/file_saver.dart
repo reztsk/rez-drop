@@ -244,7 +244,9 @@ Future<(String, String?, String)> digestFilePathAndPrepareDirectory({
   do {
     destinationPath = counter == 1 ? p.join(dir, actualFileName) : p.join(dir, actualFileName.withCount(counter));
     counter++;
-  } while (await FileSystemEntity.type(destinationPath, followLinks: false) != FileSystemEntityType.notFound);
+    // REZ DROP : le serveur écrit d'abord dans "<nom>.rezpart" ; deux fichiers homonymes en cours ne doivent pas viser le même nom.
+  } while (await FileSystemEntity.type(destinationPath, followLinks: false) != FileSystemEntityType.notFound ||
+      await FileSystemEntity.type('$destinationPath.rezpart', followLinks: false) != FileSystemEntityType.notFound);
   return (destinationPath, null, p.basename(destinationPath));
 }
 

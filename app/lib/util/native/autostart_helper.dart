@@ -19,8 +19,8 @@ Future<bool> enableAutoStart({required bool startHidden}) async {
             '''
 [Desktop Entry]
 Type=Application
-Name=${packageInfo.appName}
-Comment=${packageInfo.appName} startup script
+Name=REZ DROP
+Comment=Démarrage de REZ DROP
 Icon=${packageInfo.packageName}
 Exec=${Platform.resolvedExecutable}${startHidden ? ' $startHiddenFlag' : ''}
 StartupNotify=false
@@ -55,7 +55,6 @@ Terminal=false
 
 Future<bool> disableAutoStart() async {
   try {
-    final packageInfo = await PackageInfo.fromPlatform();
     switch (defaultTargetPlatform) {
       case TargetPlatform.linux:
         final file = File(_getLinuxFilePath(_linuxAutostartName));
@@ -80,7 +79,6 @@ Future<bool> disableAutoStart() async {
 }
 
 Future<bool> isAutoStartEnabled() async {
-  final packageInfo = await PackageInfo.fromPlatform();
   switch (defaultTargetPlatform) {
     case TargetPlatform.linux:
       return File(_getLinuxFilePath(_linuxAutostartName)).existsSync();
@@ -94,7 +92,6 @@ Future<bool> isAutoStartEnabled() async {
 }
 
 Future<bool> isAutoStartHidden() async {
-  final packageInfo = await PackageInfo.fromPlatform();
   switch (defaultTargetPlatform) {
     case TargetPlatform.linux:
       final file = File(_getLinuxFilePath(_linuxAutostartName));

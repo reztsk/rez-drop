@@ -397,8 +397,9 @@ class PersistenceService {
     await _prefs.setBool(_receiveViaLinkAutoAccept, receiveViaLinkAutoAccept);
   }
 
+  // REZ DROP : SHA-256 obligatoire (calcul à l'envoi + vérification à la réception), non désactivable.
   bool getCreateChecksums() {
-    return _prefs.getBool(_createChecksums) ?? false;
+    return true;
   }
 
   Future<void> setCreateChecksums(bool createChecksums) async {
@@ -406,7 +407,7 @@ class PersistenceService {
   }
 
   bool getVerifyChecksums() {
-    return _prefs.getBool(_verifyChecksums) ?? true;
+    return true;
   }
 
   Future<void> setVerifyChecksums(bool verifyChecksums) async {

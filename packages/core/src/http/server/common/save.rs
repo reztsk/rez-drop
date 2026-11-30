@@ -7,6 +7,39 @@ use std::future::Future;
 use std::path::PathBuf;
 use tokio::sync::{mpsc, oneshot};
 
+/// REZ DROP : suffixe du fichier temporaire. Le nom final n'apparaît qu'après
+/// vérification complète (taille + SHA-256) ; un échec supprime le temporaire.
+pub const PART_SUFFIX: &str = ".rezpart";
+
+pub fn part_path(path: &std::path::Path) -> PathBuf {
+    let mut s = path.as_os_str().to_owned();
+    s.push(PART_SUFFIX);
+    PathBuf::from(s)
+}
+
+/// Renomme le temporaire en fichier final si tout a réussi, sinon le supprime.
+/// Si le renommage échoue, le temporaire (vérifié) est conservé pour ne pas perdre de données.
+async fn finalize_part_file(
+    part: &std::path::Path,
+    final_path: &std::path::Path,
+    result: SaveResult,
+    error: Option<String>,
+) -> (SaveResult, Option<String>) {
+    if result != SaveResult::Success {
+        if let Err(e) = tokio::fs::remove_file(part).await {
+            tracing::warn!("Could not remove {}: {e}", part.display());
+        }
+        return (result, error);
+    }
+    match tokio::fs::rename(part, final_path).await {
+        Ok(()) => (result, error),
+        Err(e) => (
+            SaveResult::Failed,
+            Some(format!("Failed to finalize {}: {e}", final_path.display())),
+        ),
+    }
+}
+
 /// Channel capacity for file upload chunks (provides backpressure).
 const UPLOAD_CHANNEL_CAPACITY: usize = 16;
 
@@ -116,6 +149,8 @@ pub(crate) async fn save_req_to_target(
     // For [FileUploadTarget::Path] and [FileUploadTarget::Fd], the application's
     // result channel is answered by this function once the complete outcome
     // (including the checksum verification) is known.
+    // REZ DROP : (temporaire, final) pour [FileUploadTarget::Path].
+    let mut finalize: Option<(PathBuf, PathBuf)> = None;
     let (binary_tx, result_rx, app_result_tx) = match target {
         FileUploadTarget::Stream {
             binary_tx,
@@ -126,11 +161,14 @@ pub(crate) async fn save_req_to_target(
             result_tx,
             progress_tx,
         } => {
+            let part = part_path(&path);
+            let part_open = part.clone();
+            finalize = Some((part, path));
             let (binary_tx, result_rx) = spawn_file_writer(
                 async move {
-                    tokio::fs::File::create(&path)
+                    tokio::fs::File::create(&part_open)
                         .await
-                        .map_err(|e| format!("Failed to create {}: {e}", path.display()))
+                        .map_err(|e| format!("Failed to create {}: {e}", part_open.display()))
                 },
                 file_size,
                 progress_tx,
@@ -234,6 +272,11 @@ pub(crate) async fn save_req_to_target(
         }
 
         (SaveResult::Success, None)
+    };
+
+    let (result, error) = match &finalize {
+        Some((part, final_path)) => finalize_part_file(part, final_path, result, error).await,
+        None => (result, error),
     };
 
     if let Some(app_result_tx) = app_result_tx {
@@ -349,7 +392,50 @@ async fn write_file_from_receiver(
         if let Ok(Err(e)) = result {
             tracing::warn!("Could not set file timestamps: {e}");
         }
+    } else {
+        // REZ DROP : fermeture explicite avant le renommage (Windows refuse de renommer un fichier ouvert).
+        drop(file.into_std().await);
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod rez_part_tests {
+    use super::*;
+
+    fn tmp_dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("rezdrop-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[tokio::test]
+    async fn success_renames_part_to_final() {
+        let d = tmp_dir("ok");
+        let dst = d.join("video.mov");
+        let part = part_path(&dst);
+        assert_eq!(part, d.join("video.mov.rezpart"));
+        std::fs::write(&part, b"data").unwrap();
+        let (r, e) = finalize_part_file(&part, &dst, SaveResult::Success, None).await;
+        assert_eq!(r, SaveResult::Success);
+        assert!(e.is_none());
+        assert_eq!(std::fs::read(&dst).unwrap(), b"data");
+        assert!(!part.exists());
+    }
+
+    #[tokio::test]
+    async fn mismatch_or_failure_deletes_part_and_never_creates_final() {
+        for res in [SaveResult::HashMismatch, SaveResult::Failed] {
+            let d = tmp_dir(&format!("{res:?}"));
+            let dst = d.join("photo.heic");
+            let part = part_path(&dst);
+            std::fs::write(&part, b"corrupt").unwrap();
+            let (r, _) = finalize_part_file(&part, &dst, res, Some("x".into())).await;
+            assert_eq!(r, res);
+            assert!(!part.exists());
+            assert!(!dst.exists());
+        }
+    }
 }
