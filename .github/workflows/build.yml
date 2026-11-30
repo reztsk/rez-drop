@@ -69,7 +69,7 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: true
+          # pas de cache : l'outil AppImage crée des fichiers root que l'action ne peut pas hacher en fin de job
       - run: rustup show
       - name: Compilation
         working-directory: app
