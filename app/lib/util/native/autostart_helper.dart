@@ -26,7 +26,7 @@ Exec=${Platform.resolvedExecutable}${startHidden ? ' $startHiddenFlag' : ''}
 StartupNotify=false
 Terminal=false
 ''';
-        final file = File(_getLinuxFilePath(packageInfo.packageName));
+        final file = File(_getLinuxFilePath(_linuxAutostartName));
         if (!file.parent.existsSync()) {
           file.parent.createSync(recursive: true);
         }
@@ -58,7 +58,7 @@ Future<bool> disableAutoStart() async {
     final packageInfo = await PackageInfo.fromPlatform();
     switch (defaultTargetPlatform) {
       case TargetPlatform.linux:
-        final file = File(_getLinuxFilePath(packageInfo.packageName));
+        final file = File(_getLinuxFilePath(_linuxAutostartName));
         if (file.existsSync()) {
           file.deleteSync();
         }
@@ -83,7 +83,7 @@ Future<bool> isAutoStartEnabled() async {
   final packageInfo = await PackageInfo.fromPlatform();
   switch (defaultTargetPlatform) {
     case TargetPlatform.linux:
-      return File(_getLinuxFilePath(packageInfo.packageName)).existsSync();
+      return File(_getLinuxFilePath(_linuxAutostartName)).existsSync();
     case TargetPlatform.macOS:
       return await getLaunchAtLogin();
     case TargetPlatform.windows:
@@ -97,7 +97,7 @@ Future<bool> isAutoStartHidden() async {
   final packageInfo = await PackageInfo.fromPlatform();
   switch (defaultTargetPlatform) {
     case TargetPlatform.linux:
-      final file = File(_getLinuxFilePath(packageInfo.packageName));
+      final file = File(_getLinuxFilePath(_linuxAutostartName));
       if (!file.existsSync()) {
         return false;
       }
@@ -111,7 +111,7 @@ Future<bool> isAutoStartHidden() async {
   }
 }
 
-const _windowsRegistryKeyValue = 'LocalSend';
+const _windowsRegistryKeyValue = 'REZ DROP';
 
 RegistryKey _getWindowsRegistryKey() {
   return Registry.openPath(
@@ -128,3 +128,6 @@ String _getLinuxFilePath(String appName) {
   final base = configHome == null || configHome.isEmpty || !Directory(configHome).isAbsolute ? '${Platform.environment['HOME']}/.config' : configHome;
   return '$base/autostart/$appName.desktop';
 }
+
+// REZ DROP : nom fixe, distinct de LocalSend officiel (le nom de paquet Dart reste localsend_app).
+const _linuxAutostartName = 'com.rezcorp.rezdrop';

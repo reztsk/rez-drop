@@ -3,16 +3,16 @@ version: 1
 script:
   # Workaround for error in Github Actions (https://github.com/AppImageCrafters/appimage-builder/issues/271)
   - which mksquashfs || apt install squashfs-tools
-  - install -Dm644 support/build/appimage/org.localsend.localsend_app.desktop AppDir/usr/share/applications/org.localsend.localsend_app.desktop
+  - install -Dm644 support/build/appimage/com.rezcorp.rezdrop.desktop AppDir/usr/share/applications/com.rezcorp.rezdrop.desktop
 
 AppDir:
   path: AppDir
   app_info:
-    id: org.localsend.localsend_app
-    name: LocalSend
-    icon: localsend
+    id: com.rezcorp.rezdrop
+    name: REZ DROP
+    icon: rez-drop
     version: 1.19.0
-    exec: localsend_app
+    exec: rez_drop
     exec_args: $@
   apt:
     arch:
@@ -66,5 +66,5 @@ AppDir:
 #      command: ./AppRun
 AppImage:
   arch: x86_64
-  file_name: !ENV 'LocalSend-${APP_VERSION}-linux-x86-64.AppImage'
-  update-information: gh-releases-zsync|localsend|localsend|latest|LocalSend-*-linux-x86-64.AppImage.zsync
+  file_name: !ENV 'REZ-DROP-v${APP_VERSION}-linux-x86_64.AppImage'
+  update-information: gh-releases-zsync|reztsk|rez-drop|latest|REZ-DROP-*-linux-x86_64.AppImage.zsync

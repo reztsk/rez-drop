@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=REZ DROP
+GenericName=Transfert de fichiers
+Comment=Transfert de fichiers sans perte sur le réseau local
+Exec=rez_drop
+Icon=rez-drop
+Type=Application
+Terminal=false
+Categories=Utility;Network;FileTransfer;
+StartupWMClass=com.rezcorp.rezdrop

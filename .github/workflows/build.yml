@@ -1,0 +1,122 @@
+# Compilation Windows + Linux x86-64. Manuel ou sur tag v*. Ne publie rien : artefacts seulement.
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.41.9"
+  APP_ID: com.rezcorp.rezdrop
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - id: v
+        run: echo "version=$(sed -n 's/^version: \([^+]*\).*/\1/p' app/pubspec.yaml)" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - run: git config --system core.longpaths true
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Compilation
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build windows --release
+      - name: Archive portable (settings.json à côté de l'exe = mode portable)
+        working-directory: app/build/windows/x64/runner/Release
+        run: |
+          echo {} > settings.json
+          Copy-Item "$env:GITHUB_WORKSPACE/support/build/windows/x64/*.dll" .
+          Compress-Archive -Path * -DestinationPath "$env:GITHUB_WORKSPACE/REZ-DROP-Portable-v$env:V-windows-x86_64.zip"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: windows-x86_64
+          path: REZ-DROP-Portable-v*.zip
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    runs-on: ubuntu-22.04
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Dépendances système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake libgtk-3-dev ninja-build libayatana-appindicator3-dev libfuse2 rpm patchelf
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: rustup show
+      - name: Compilation
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build linux --release
+      - name: TAR.GZ
+        run: tar -C app/build/linux/x64/release/bundle -czf "REZ-DROP-v$V-linux-x86_64.tar.gz" .
+      # Correctifs repris de LocalSend : .desktop nommé d'après l'ID d'application (Wayland/KWin), RPM 4.20+.
+      - name: flutter_distributor + correctifs
+        run: |
+          dart pub global activate flutter_distributor
+          F=$(find "$HOME/.pub-cache/hosted/pub.dev" -path '*/flutter_app_packager-*/lib/src/makers/deb/app_package_maker_deb.dart' | head -1)
+          sed -i "s|'\${makeConfig.appBinaryName}.desktop'|'$APP_ID.desktop'|" "$F"
+          test "$(grep -cF "'$APP_ID.desktop'" "$F")" -eq 1
+          R=$(find "$HOME/.pub-cache/hosted/pub.dev" -path '*/flutter_app_packager-*/lib/src/makers/rpm/make_rpm_config.dart' | head -1)
+          sed -i 's|cp -r \$appName/|cp -r ../$appName/|; s|cp -r \$appBinaryName|cp -r ../$appBinaryName|g' "$R"
+          test "$(grep -cF 'cp -r ../' "$R")" -eq 4
+          sed -i "s|'(4755, root, root) %{_datadir}/pixmaps/|'(644, root, root) %{_datadir}/pixmaps/|" "$R"
+          sed -i "s|'StartupNotify': startupNotify,|&\n        'StartupWMClass': '$APP_ID',|" "$R"
+          sed -i "s|applications/%{name}\.desktop|applications/$APP_ID.desktop|g" "$R"
+          dart pub global deactivate flutter_distributor
+          dart pub global activate flutter_distributor
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+      - name: DEB + RPM
+        working-directory: app
+        run: |
+          flutter_distributor package --platform linux --targets deb,rpm --skip-clean
+          mv "$(find dist -name '*.deb' | head -1)" "../REZ-DROP-v$V-linux-amd64.deb"
+          mv "$(find dist -name '*.rpm' | head -1)" "../REZ-DROP-v$V-linux-x86_64.rpm"
+      - name: Préparer AppDir
+        run: |
+          mkdir -p AppDir/usr/share/icons/hicolor/256x256/apps
+          cp -r app/build/linux/x64/release/bundle/* AppDir/
+          cp app/assets/img/logo-256.png AppDir/usr/share/icons/hicolor/256x256/apps/rez-drop.png
+          cp support/build/appimage/AppImageBuilder_x86_64.yml AppImageBuilder.yml
+          sed -i "s/^    version: .*/    version: $V/" AppImageBuilder.yml
+      - uses: AppImageCrafters/build-appimage@57c3bc6963f870ce3be103117de5b5e33ffbaeb6
+        env:
+          APP_VERSION: ${{ needs.version.outputs.version }}
+        with:
+          recipe: ./AppImageBuilder.yml
+      - name: Empreintes
+        run: sha256sum REZ-DROP-v* | tee SHA256SUMS-linux.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: linux-x86_64
+          path: |
+            REZ-DROP-v*
+            SHA256SUMS-linux.txt
+          if-no-files-found: error

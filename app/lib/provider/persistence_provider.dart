@@ -34,12 +34,13 @@ final _logger = Logger('PersistenceService');
 
 String get _windowsFile {
   final appData = Platform.environment['APPDATA'];
-  return '$appData\\LocalSend\\settings.json';
+  return '$appData\\REZ DROP\\settings.json';
 }
 
+// REZ DROP : chemin distinct pour ne jamais importer les clés/identité d'un LocalSend officiel installé.
 String get _windowsLegacyFile {
   final appData = Platform.environment['APPDATA'];
-  return '$appData\\org.localsend\\localsend_app\\shared_preferences.json';
+  return '$appData\\com.rezcorp\\rez_drop\\shared_preferences.json';
 }
 
 // Version of the storage

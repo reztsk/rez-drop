@@ -1,9 +1,9 @@
-display_name: LocalSend
-packager: Tienisto
-packagerEmail: dev.tien.donam@gmail.com
-url: https://localsend.org
+display_name: REZ DROP
+packager: reztsk
+packagerEmail: 351300035+reztsk@users.noreply.github.com
+url: https://github.com/reztsk/rez-drop
 buildArch: x86_64
-license: MIT
+license: Apache-2.0
 
 icon: assets/img/logo-512.png
 
@@ -18,8 +18,8 @@ keywords:
   - LAN
   - Files
 
-generic_name: An open source cross-platform alternative to AirDrop
-summary: Share files easily with LocalSend
+generic_name: Transfert de fichiers sans perte sur le réseau local
+summary: Transfert de fichiers sans perte sur le réseau local
 group: Applications/Utilities
 
 categories:

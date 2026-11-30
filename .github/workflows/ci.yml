@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+    paths: ["app/**", "packages/**", "Cargo.*", "pubspec.*", ".github/workflows/ci.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", "packages/**", "Cargo.*", "pubspec.*", ".github/workflows/ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.41.9"
+
+jobs:
+  dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Dépendances
+        working-directory: app
+        run: flutter pub get
+      - name: Analyse
+        working-directory: app
+        run: flutter analyze
+      - name: Tests (app)
+        working-directory: app
+        run: flutter test
+      - name: Tests (localsend_isolates)
+        working-directory: packages/localsend_isolates
+        run: flutter test
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup show
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Clippy (core)
+        working-directory: packages/core
+        run: cargo clippy --features full --all-targets
+      - name: Tests (core)
+        working-directory: packages/core
+        run: cargo test --features full
+      - name: Tests (serveur de signalisation)
+        run: cargo test --package server
