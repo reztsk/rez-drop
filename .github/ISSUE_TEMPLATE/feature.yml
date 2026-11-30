@@ -1,0 +1,15 @@
+name: 💡 Proposer une amélioration
+description: Une idée de fonctionnalité ou d'amélioration
+labels: [amélioration]
+body:
+  - type: textarea
+    id: besoin
+    attributes: { label: Quel besoin ou problème ?, description: Décrivez la situation que vous voulez améliorer. }
+    validations: { required: true }
+  - type: textarea
+    id: proposition
+    attributes: { label: Proposition }
+    validations: { required: true }
+  - type: textarea
+    id: alternatives
+    attributes: { label: Alternatives envisagées }

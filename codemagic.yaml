@@ -1,0 +1,33 @@
+# REZ DROP — build iOS non signé (test d'installation). Signature finale faite sur l'iPhone par SideStore.
+workflows:
+  ios-unsigned:
+    name: REZ DROP iOS (IPA non signée)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.41.9
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Rust (version figée par rust-toolchain.toml)
+        script: |
+          command -v rustup >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          source "$HOME/.cargo/env"
+          rustup show
+          rustup target add aarch64-apple-ios
+      - name: Dépendances Flutter
+        script: cd app && flutter pub get
+      - name: Build iOS sans signature
+        script: cd app && flutter build ios --release --no-codesign
+      - name: Signature ad hoc (embarque les entitlements pour SideStore) + IPA
+        script: |
+          set -e
+          cd app/build/ios/iphoneos
+          find Runner.app/Frameworks \( -name '*.framework' -o -name '*.dylib' \) -maxdepth 1 -exec codesign -f -s - {} \;
+          for x in Runner.app/PlugIns/*.appex; do codesign -f -s - --entitlements "$CM_BUILD_DIR/app/ios/ShareExtension/ShareExtension.entitlements" "$x"; done
+          codesign -f -s - --entitlements "$CM_BUILD_DIR/app/ios/Runner/Runner.entitlements" Runner.app
+          codesign -d --entitlements - Runner.app
+          rm -rf Payload && mkdir Payload && cp -R Runner.app Payload/ && zip -qry REZ-DROP.ipa Payload
+          shasum -a 256 REZ-DROP.ipa
+    artifacts:
+      - app/build/ios/iphoneos/REZ-DROP.ipa

@@ -1,0 +1,29 @@
+name: 🐞 Signaler un bug
+description: Un problème de transfert, d'installation ou d'affichage
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes: { label: Description, description: Que s'est-il passé ? Qu'attendiez-vous ? }
+    validations: { required: true }
+  - type: textarea
+    id: etapes
+    attributes: { label: Étapes pour reproduire, placeholder: "1. …\n2. …\n3. …" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version de REZ DROP }
+    validations: { required: true }
+  - type: dropdown
+    id: appareils
+    attributes:
+      label: Appareils concernés
+      multiple: true
+      options: [Windows 10, Windows 11, Linux, iPhone (Safari/PWA), Android (Chrome/PWA), LocalSend officiel]
+    validations: { required: true }
+  - type: textarea
+    id: details
+    attributes: { label: Détails (distribution Linux, version iOS/Android, taille du fichier, réseau Wi-Fi/Ethernet) }
+  - type: textarea
+    id: logs
+    attributes: { label: Journaux ou captures, description: "Retirez toute information personnelle avant de publier." }

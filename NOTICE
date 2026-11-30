@@ -1,0 +1,10 @@
+REZ DROP
+Copyright 2026 REZ CORP
+
+Ce logiciel est un fork de LocalSend (https://github.com/localsend/localsend),
+Copyright 2022-2026 Tien Do Nam et contributeurs, distribué sous licence Apache 2.0 (voir LICENSE).
+Révision d'origine importée : 44f48f18a5503c43873570ff489d27ff1983e198 (2026-11-23).
+
+Modifications REZ DROP : renommage, identifiants iOS, entitlements compatibles signature gratuite,
+configuration de build Codemagic. Les modifications ultérieures sont tracées dans l'historique Git.
+REZ DROP n'est ni affilié ni approuvé par le projet LocalSend.
